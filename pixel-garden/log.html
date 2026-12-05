@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harvest Log · Pixel Garden</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>PIXEL GARDEN</h1>
+    <nav>
+      <a href="index.html">GARDEN</a>
+      <a href="log.html" class="active">HARVEST LOG</a>
+    </nav>
+  </header>
+
+  <main class="log-layout">
+    <section class="panel">
+      <div class="year-bar">
+        <h2>SCHOOL YEAR</h2>
+        <select id="year"></select>
+      </div>
+      <div class="stats" id="stats" style="margin-top:14px"></div>
+    </section>
+
+    <section class="panel">
+      <h2>EVERY DAY OF THE YEAR</h2>
+      <div id="heat" class="heat"></div>
+      <p class="small muted">Green squares are days you harvested something (brighter means more). Red squares are days a plant exploded.</p>
+    </section>
+
+    <section class="panel">
+      <h2>HARVESTS BY MONTH</h2>
+      <div id="months" class="months"></div>
+      <p class="small muted">Green is on time, red is turned in late.</p>
+    </section>
+
+    <section class="panel">
+      <h2>COLLECTION</h2>
+      <div id="shelf" class="shelf"></div>
+    </section>
+
+    <section class="panel">
+      <h2>LOG</h2>
+      <table class="log">
+        <thead><tr><th></th><th>WHEN</th><th>ASSIGNMENT</th><th>CLASS</th><th>WAS DUE</th><th>RESULT</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>BACKUP</h2>
+      <p class="small">Your garden is saved in this browser. Download a backup now and then, and load it here if you switch computers or clear your browser.</p>
+      <button class="pixel-btn" id="export">DOWNLOAD BACKUP</button>
+      <label class="pixel-btn file-btn">LOAD BACKUP<input id="import" type="file" accept=".json,application/json" hidden></label>
+      <p id="backup-status" class="status"></p>
+    </section>
+  </main>
+
+  <script src="js/sprites.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/log.js"></script>
+</body>
+</html>
