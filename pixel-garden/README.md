@@ -1,10 +1,10 @@
 # Pixel Garden
 
-A 16-bit garden where every Schoology assignment is a plant.
+A 16-bit garden where every Schoology assignment gets its own raised bed: a cottage, a well, a river with bridges and a ring of trees around it. The scene follows the time of day, with lit windows and fireflies at night.
 
 - **One plant per assignment.** Paste your Schoology calendar (iCal) link and every assignment becomes a seed. Each gets one of 10 plants at random: sunflower, tulip, cactus, rose, lavender, fern, daisy, bluebell, flytrap or pumpkin.
-- **Grows toward the due date.** A seed is planted 14 days out, sprouts at 10, grows at 7, buds at 3 and blooms on the due day. A flashing sign means it is due within 24 hours.
-- **Late means it explodes.** When an assignment goes overdue, a cutscene plays that you have to watch to the end before you can close it. The plot stays a smoking crater until you clear it.
+- **Grows toward the due date.** A seed is planted 14 days out, sprouts at 10, grows at 7, buds at 3 and blooms on the due day. Smaller companion crops fill the bed as it grows. A flashing sign means it is due within 24 hours.
+- **Late means it explodes.** When an assignment goes overdue, a cutscene plays that you have to watch to the end before you can close it. The bed stays charred and smoking until you clear it.
 - **Harvest when done.** Click a plant, then **DONE! HARVEST**. It goes into your collection and the **Harvest Log** page, which shows the school year: totals, on-time rate, a day-by-day grid, harvests per month and every entry.
 
 ## Run it (Windows)

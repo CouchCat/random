@@ -1,13 +1,11 @@
 // Main garden page: draws the plots, syncs the feed, harvests plants, queues cutscenes.
 (function () {
-  const COLS = 6, CELL_W = 26, CELL_H = 36, TOP = 46, SIDE = 7;
   const state = PG.load();
   let selected = null;
   let hover = null;
   let layout = [];
   let cutsceneBusy = false;
   const effects = [];
-  const clouds = [{ x: 10, y: 8, w: 18 }, { x: 80, y: 14, w: 24 }, { x: 140, y: 6, w: 14 }];
 
   const $ = s => document.querySelector(s);
   const canvas = $('#garden');
@@ -101,118 +99,55 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkLate(); });
 
   // ---------- drawing ----------
-  function resize() {
-    const n = visiblePlants().length;
-    const rows = Math.max(2, Math.ceil(n / COLS));
-    const w = SIDE * 2 + COLS * CELL_W;
-    const h = TOP + rows * CELL_H + 8;
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const L = PG.LAYOUT;
+  let scene = null;
+
+  // Paint the static scenery once per garden size; only plants and effects redraw each frame.
+  function ensureScene() {
+    const rows = PG.rows(Math.max(visiblePlants().length, L.MIN_SLOTS));
+    if (scene && scene.rows === rows) return;
+    const W = L.W, H = PG.worldH(rows);
+    canvas.width = W; canvas.height = H;
+    const bg = document.createElement('canvas');
+    bg.width = W; bg.height = H;
+    const spec = PG.gardenSpec(rows);
+    const fixtures = PG.paintScenery(bg.getContext('2d'), W, H, spec);
+    scene = { rows, W, H, bg, spec, fixtures };
+    fitCanvas();
   }
 
-  function skyColors(hour) {
-    if (hour >= 20 || hour < 6) return ['#0e1030', '#16194a', '#1f2460', '#2a3178'];
-    if (hour < 8) return ['#f4a26b', '#f7c08a', '#fadca8', '#fdeec8'];
-    if (hour >= 17) return ['#4a3b8f', '#8a4f9e', '#d9705e', '#f2a65a'];
-    return ['#5fb4f0', '#79c3f3', '#95d2f6', '#b5e1f8'];
+  // Scale by whole numbers when there is room, so every pixel stays the same size.
+  function fitCanvas() {
+    const avail = canvas.parentElement.clientWidth - 12;
+    let s = avail / canvas.width;
+    if (s >= 2) s = Math.floor(s);
+    canvas.style.width = Math.floor(canvas.width * s) + 'px';
+    canvas.style.height = Math.floor(canvas.height * s) + 'px';
   }
+  window.addEventListener('resize', () => { if (scene) fitCanvas(); });
 
-  function drawBackground(now, t) {
-    const hour = now.getHours();
-    const night = hour >= 20 || hour < 6;
-    const sky = skyColors(hour);
-    sky.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * 8, canvas.width, 8); });
-    ctx.fillStyle = sky[3]; ctx.fillRect(0, 32, canvas.width, 6);
-    // Sun or moon
-    ctx.fillStyle = night ? '#f4f0d0' : '#ffe066';
-    const sx = canvas.width - 26, sy = 6;
-    ctx.fillRect(sx + 2, sy, 6, 10); ctx.fillRect(sx, sy + 2, 10, 6);
-    if (night) {
-      ctx.fillStyle = sky[0]; ctx.fillRect(sx + 5, sy + 1, 4, 6);
-      ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < 18; i++) {
-        if ((Math.floor(t * 2) + i) % 7 === 0) continue;
-        ctx.fillRect((i * 37) % canvas.width, (i * 11) % 28, 1, 1);
-      }
-    } else {
-      ctx.fillStyle = '#ffffff';
-      for (const c of clouds) {
-        const x = Math.round((c.x + t * 2) % (canvas.width + 40)) - 20;
-        ctx.fillRect(x, c.y, c.w, 3); ctx.fillRect(x + 3, c.y - 2, c.w - 8, 2); ctx.fillRect(x + 2, c.y + 3, c.w - 4, 1);
-      }
-    }
-    // Hills
-    ctx.fillStyle = night ? '#1d3b2a' : '#5aa85a';
-    for (let x = 0; x < canvas.width; x++) {
-      const h = 4 + Math.round(3 * Math.sin(x / 13) + 2 * Math.sin(x / 5.3));
-      ctx.fillRect(x, 38 - h, 1, h);
-    }
-    // Grass field
-    ctx.fillStyle = night ? '#234d2c' : '#4caf50'; ctx.fillRect(0, 38, canvas.width, canvas.height - 38);
-    ctx.fillStyle = night ? '#1b3d22' : '#3e9443';
-    for (let y = 40; y < canvas.height; y += 4) for (let x = (y * 7) % 9; x < canvas.width; x += 9) ctx.fillRect(x, y, 1, 2);
-    // Fence
-    ctx.fillStyle = '#c99a5b';
-    ctx.fillRect(0, 34, canvas.width, 1); ctx.fillRect(0, 38, canvas.width, 1);
-    for (let x = 2; x < canvas.width; x += 8) { ctx.fillRect(x, 31, 2, 10); }
-    ctx.fillStyle = '#8f6a3a';
-    for (let x = 2; x < canvas.width; x += 8) { ctx.fillRect(x + 1, 32, 1, 9); }
-  }
-
-  function drawPlot(p, i, now, t) {
-    const col = i % COLS, row = Math.floor(i / COLS);
-    const x = SIDE + col * CELL_W, y = TOP + row * CELL_H;
-    const soilY = y + CELL_H - 8;
-    layout.push({ uid: p.uid, x, y, w: CELL_W, h: CELL_H });
-
-    // Selection frame
-    if (selected === p.uid || hover === p.uid) {
-      ctx.fillStyle = selected === p.uid ? '#ffe066' : 'rgba(255,255,255,0.6)';
-      const c = [[x, y], [x + CELL_W - 3, y], [x, y + CELL_H - 3], [x + CELL_W - 3, y + CELL_H - 3]];
-      for (const [cx, cy] of c) { ctx.fillRect(cx, cy, 3, 1); ctx.fillRect(cx, cy, 1, 3); ctx.fillRect(cx + 2, cy, 1, 3); ctx.fillRect(cx, cy + 2, 3, 1); }
-    }
-
-    // Soil bed
-    ctx.fillStyle = '#4a2c18'; ctx.fillRect(x + 3, soilY, CELL_W - 6, 5);
-    ctx.fillStyle = '#6b4226'; ctx.fillRect(x + 3, soilY, CELL_W - 6, 1);
-    ctx.fillStyle = '#3a2010';
-    for (let k = 0; k < 4; k++) ctx.fillRect(x + 5 + k * 5, soilY + 2 + (k % 2), 2, 1);
-
-    const px = x + (CELL_W - PG.W) / 2;
+  function drawPlot(p, pos, i, now, t) {
+    const bx = pos.x, by = pos.y;
+    const sel = selected === p.uid, hov = hover === p.uid;
+    layout.push({ uid: p.uid, x: bx - 3, y: by - 26, w: L.BW + 6, h: 26 + L.BD + L.FH + 4 });
+    const highlight = sel ? '#ffe066' : hov ? 'rgba(255,255,255,0.75)' : null;
     if (p.status === 'exploded') {
-      ctx.fillStyle = '#1b1b2a'; ctx.fillRect(x + 5, soilY - 1, CELL_W - 10, 3);
-      PG.drawSprite(ctx, PG.STUMP, px, soilY + 1);
-      // Rising smoke
-      for (let k = 0; k < 3; k++) {
-        const ph = (t * 0.6 + k / 3 + i * 0.13) % 1;
-        ctx.fillStyle = 'rgba(80,80,90,' + (0.7 - ph * 0.7) + ')';
-        const s = 1 + Math.floor(ph * 3);
-        ctx.fillRect(px + 8 + Math.round(Math.sin(ph * 6 + k) * 2), soilY - 8 - Math.round(ph * 16), s, s);
-      }
-      // Red warning sign
-      drawSign(x + CELL_W - 7, soilY - 7, '#e0393e');
+      PG.drawBed(ctx, bx, by, { charred: true, t, highlight });
+      PG.drawSprite(ctx, PG.STUMP, bx + 9, by + 10);
+      PG.drawSmoke(ctx, bx + 16, by + 3, t, i);
+      PG.drawSign(ctx, bx, by, '#e0393e');
+      if (sel) arrowAt = { x: bx + 17, y: by - 16 };
       return;
     }
-
     const stage = PG.stage(p, now);
+    PG.drawBed(ctx, bx, by, { highlight });
     const sway = stage >= 2 && Math.floor(t * 1.2 + i * 0.7) % 2 === 0 ? 1 : 0;
-    PG.drawSprite(ctx, PG.spriteFor(p.species, stage), px, soilY + 1, { sway });
-
-    const hoursLeft = (new Date(p.due) - now) / 3600000;
-    if (stage === 4) {
-      // Sparkles on a plant in full bloom
-      ctx.fillStyle = '#fff7b0';
-      const k = Math.floor(t * 3 + i) % 4;
-      const spots = [[2, 6], [13, 3], [4, 14], [12, 12]];
-      ctx.fillRect(px + spots[k][0], soilY - 22 + spots[k][1], 1, 1);
-    }
-    if (hoursLeft < 24) drawSign(x + CELL_W - 7, soilY - 7, Math.floor(t * 3) % 2 ? '#f7d046' : '#f07c2a');
+    PG.drawBedPlant(ctx, bx, by, p.species, stage, { sway, t, i });
+    if ((new Date(p.due) - now) < 86400000) PG.drawSign(ctx, bx, by, Math.floor(t * 3) % 2 ? '#f7d046' : '#f07c2a');
+    if (sel) arrowAt = { x: bx + 17, y: by + 8 - PG.spriteFor(p.species, stage).length - 8 };
   }
 
-  function drawSign(x, y, color) {
-    ctx.fillStyle = '#6b4226'; ctx.fillRect(x + 2, y + 4, 1, 4);
-    ctx.fillStyle = color; ctx.fillRect(x, y - 1, 5, 6);
-    ctx.fillStyle = '#1b1b2a'; ctx.fillRect(x + 2, y, 1, 2); ctx.fillRect(x + 2, y + 3, 1, 1);
-  }
+  let arrowAt = null;
 
   function drawEffects(t) {
     for (const e of effects) {
@@ -222,29 +157,34 @@
       ctx.globalAlpha = Math.max(0, 1 - age / 1.4);
       PG.drawSprite(ctx, PG.spriteFor(e.species, 4), e.x, e.y - rise);
       ctx.fillStyle = '#ffe066';
-      ctx.fillRect(e.x + 6, e.y - 30 - rise, 1, 3); ctx.fillRect(e.x + 5, e.y - 29 - rise, 3, 1);
-      ctx.fillRect(e.x + 9, e.y - 30 - rise, 1, 3);
+      for (const [dx, dy] of [[3, -27], [13, -25], [8, -31]]) {
+        ctx.fillRect(e.x + dx, e.y + dy - rise, 1, 3); ctx.fillRect(e.x + dx - 1, e.y + dy + 1 - rise, 3, 1);
+      }
       ctx.globalAlpha = 1;
     }
     for (let i = effects.length - 1; i >= 0; i--) if (effects[i].done) effects.splice(i, 1);
   }
 
-  function drawEmpty() {
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.fillRect(SIDE + 20, TOP + 20, canvas.width - SIDE * 2 - 40, 20);
-  }
-
   function loop(ms) {
     const t = ms / 1000;
     const now = new Date();
-    resize();
+    const hour = now.getHours();
+    ensureScene();
     ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(scene.bg, 0, 0);
+    PG.drawSceneFx(ctx, scene, t, hour);
     layout = [];
-    drawBackground(now, t);
+    arrowAt = null;
     const plants = visiblePlants();
-    plants.forEach((p, i) => drawPlot(p, i, now, t));
-    if (!plants.length) drawEmpty();
+    const slots = scene.rows * L.COLS;
+    for (let i = 0; i < slots; i++) {
+      const pos = PG.bedPos(i);
+      if (plants[i]) drawPlot(plants[i], pos, i, now, t);
+      else PG.drawBed(ctx, pos.x, pos.y);
+    }
     drawEffects(t);
+    PG.drawLighting(ctx, scene, hour, t);
+    if (arrowAt) PG.drawArrow(ctx, arrowAt.x, arrowAt.y + Math.round(Math.abs(Math.sin(t * 4)) * -2));
     $('#empty-hint').classList.toggle('hidden', plants.length > 0);
     requestAnimationFrame(loop);
   }
@@ -252,8 +192,8 @@
   // ---------- pointer ----------
   function hit(ev) {
     const r = canvas.getBoundingClientRect();
-    const x = (ev.clientX - r.left) * canvas.width / r.width;
-    const y = (ev.clientY - r.top) * canvas.height / r.height;
+    const x = (ev.clientX - r.left - canvas.clientLeft) * canvas.width / canvas.clientWidth;
+    const y = (ev.clientY - r.top - canvas.clientTop) * canvas.height / canvas.clientHeight;
     return layout.find(c => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
   }
   canvas.addEventListener('mousemove', ev => {
@@ -345,7 +285,7 @@
     const p = state.plants[uid];
     const cell = layout.find(c => c.uid === uid);
     if (cell && p.status === 'growing') {
-      effects.push({ species: p.species, x: cell.x + (CELL_W - PG.W) / 2, y: cell.y + CELL_H - 7, start: performance.now() / 1000 });
+      effects.push({ species: p.species, x: cell.x + 3 + 9, y: cell.y + 26 + 8, start: performance.now() / 1000 });
       chime();
     }
     const wasExploded = p.status === 'exploded';

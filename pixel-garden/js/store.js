@@ -141,6 +141,6 @@ PG.fmtLeft = function (iso, now) {
   let txt;
   if (abs < 3600000) txt = Math.max(1, Math.round(abs / 60000)) + ' min';
   else if (abs < DAY) txt = Math.round(abs / 3600000) + ' hr';
-  else txt = Math.round(abs / DAY) + ' days';
+  else { const d = Math.round(abs / DAY); txt = d + (d === 1 ? ' day' : ' days'); }
   return ms >= 0 ? txt + ' left' : txt + ' late';
 };

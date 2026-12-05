@@ -420,3 +420,29 @@ PG.iconCanvas = function (speciesIndex, scale, stage) {
   PG.drawSprite(ctx, PG.spriteFor(speciesIndex, stage == null ? 4 : stage), 0, PG.H);
   return c;
 };
+
+// ---------- bed companions ----------
+// Small crops that fill the rest of a raised bed. They grow with the main plant.
+PG.ACCENT = {
+  sunflower: '#f7d046', tulip: '#e0393e', cactus: '#5cc49a', rose: '#e0393e', lavender: '#8a4fd0',
+  fern: '#7ed36a', daisy: '#f4f4f0', bluebell: '#2e6fd0', flytrap: '#9b1d2a', pumpkin: '#f07c2a',
+};
+
+PG.TUFT = {
+  1: ['l', 'G'],
+  2: ['.l.', 'lGl', '.g.'],
+  3: ['.l.l.', 'lGlGl', 'gGGGg', '..g..'],
+};
+
+PG.MINI = {
+  sunflower: ['.yyy.', 'yybyy', '.yyy.', '..G..', '.lGl.'],
+  tulip: ['.r.r.', '.rrr.', '..G..', '.lGl.'],
+  cactus: ['..n..', '.tTt.', '.tTt.', '.tTt.'],
+  rose: ['.rR..', '.Rrr.', '..G..', '.lGl.'],
+  lavender: ['.P.P.', '.p.p.', '.G.G.', 'lG.Gl'],
+  fern: ['l...l', '.lGl.', 'lGGGl', '.gGg.'],
+  daisy: ['.w.w.', 'wwyww', '.w.w.', '..G..', '.lGl.'],
+  bluebell: ['..g..', '.C.C.', 'cC.Cc', '.lGl.'],
+  flytrap: ['r.r..', 'GGg..', '.gG.l', '.lGG.'],
+  pumpkin: ['..g..', '.oOo.', 'oOoOo', '.oOo.'],
+};

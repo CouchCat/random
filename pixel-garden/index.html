@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pixel Garden</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -19,9 +19,9 @@
 
   <main class="layout">
     <section class="garden-wrap panel">
-      <canvas id="garden" width="170" height="126"></canvas>
-      <div id="empty-hint" class="empty-hint hidden">Your garden is empty. Paste your Schoology calendar link on the right to plant a seed for every assignment.</div>
-      <p class="legend">Seeds go in 14 days before the due date and bloom on the day it is due. Flashing sign: due within 24 hours. Miss the deadline and the plant explodes.</p>
+      <div class="garden-frame"><canvas id="garden" width="286" height="194"></canvas></div>
+      <div id="empty-hint" class="empty-hint hidden">Your garden is empty. Paste your Schoology calendar link under Seed Feed and every assignment gets its own bed.</div>
+      <p class="legend">Each bed is one assignment. A seed goes in 14 days before the due date, and the bed fills in until it blooms on the day it is due. A flashing sign means it is due within 24 hours. Miss the deadline and the bed explodes.</p>
       <p id="status" class="status"></p>
     </section>
 
@@ -69,6 +69,7 @@
   <script src="js/sprites.js"></script>
   <script src="js/ical.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/scene.js"></script>
   <script src="js/cutscene.js"></script>
   <script src="js/garden.js"></script>
 </body>

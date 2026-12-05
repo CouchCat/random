@@ -41,17 +41,33 @@ window.PG = window.PG || {};
     beep(55, 0.9, 'sawtooth');
   }
 
-  function drawScene(ctx, t) {
-    // Sky bands
-    const bands = ['#2a1b3d', '#44275a', '#6b2f5e', '#a33d4f', '#d9614a'];
-    bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * 12, VW, 12); });
-    // Ground
-    ctx.fillStyle = '#3a9d4a'; ctx.fillRect(0, 60, VW, 4);
-    ctx.fillStyle = '#6b4226'; ctx.fillRect(0, 64, VW, VH - 64);
-    ctx.fillStyle = '#8f5a32';
-    for (let x = 0; x < VW; x += 7) ctx.fillRect((x * 13) % VW, 68 + (x % 5) * 5, 2, 1);
-    // Soil patch
-    ctx.fillStyle = '#4a2c18'; ctx.fillRect(44, 62, 40, 5);
+  // Close-up of one raised bed, in the same style as the garden.
+  const BX = 15, BY = 22; // bed position in half-scale pixels (the scene is drawn at 2x)
+  let bgCache = null;
+  function sceneBg() {
+    if (bgCache) return bgCache;
+    const c = document.createElement('canvas');
+    c.width = VW; c.height = VH;
+    PG.paintScenery(c.getContext('2d'), VW, VH, {
+      seed: 42,
+      dirt: [{ x0: 16, x1: 111, y0: 36, y1: 95, round: 6 }],
+      trees: [{ x: 3, y: 6, r: 15 }, { x: 125, y: 4, r: 16 }, { x: -1, y: 92, r: 14 }, { x: 129, y: 95, r: 15 }],
+      bushes: 3,
+      blocked: [{ x0: 26, x1: 102, y0: 0, y1: 96 }],
+      density: 1.3,
+    });
+    return (bgCache = c);
+  }
+
+  function vignette(ctx, a) {
+    if (a <= 0) return;
+    for (let k = 0; k < 6; k++) {
+      ctx.fillStyle = 'rgba(0,0,0,' + (a * (1 - k / 6)).toFixed(3) + ')';
+      ctx.fillRect(k * 3, k * 3, VW - k * 6, 3);
+      ctx.fillRect(k * 3, VH - k * 3 - 3, VW - k * 6, 3);
+      ctx.fillRect(k * 3, k * 3 + 3, 3, VH - k * 6 - 6);
+      ctx.fillRect(VW - k * 3 - 3, k * 3 + 3, 3, VH - k * 6 - 6);
+    }
   }
 
   function makeOverlay() {
@@ -60,7 +76,7 @@ window.PG = window.PG || {};
     wrap.innerHTML = `
       <div class="cs-gate">
         <div class="cs-warn blink">!! WARNING !!</div>
-        <div class="cs-gate-text">An assignment just went overdue.<br>Something in your garden is about to blow.</div>
+        <div class="cs-gate-text"><span class="cs-gate-title"></span> just went overdue.<br>Its bed is about to blow.</div>
         <button class="pixel-btn danger cs-start">WATCH IT HAPPEN</button>
       </div>
       <div class="cs-stage hidden">
@@ -88,6 +104,7 @@ window.PG = window.PG || {};
       const count = wrap.querySelector('.cs-count');
       const caption = wrap.querySelector('.cs-caption');
       const ok = wrap.querySelector('.cs-ok');
+      wrap.querySelector('.cs-gate-title').textContent = '"' + plant.title + '"';
 
       wrap.querySelector('.cs-start').addEventListener('click', () => {
         ac();
@@ -102,11 +119,12 @@ window.PG = window.PG || {};
         const rows = PG.spriteFor(plant.species, 4);
         const pixels = PG.spritePixels(rows);
         const S = 2; // plant drawn at 2x inside the scene
-        const px0 = VW / 2 - (PG.W * S) / 2, base = 63;
+        const px0 = (BX + 9) * S, base = (BY + 8) * S;
+        const bg = sceneBg();
         let particles = null, smoke = [];
         let lastBeep = -1, boomed = false;
         const t0 = performance.now();
-        banner.textContent = plant.title;
+        banner.textContent = 'OVERDUE!';
 
         function spawn() {
           particles = pixels.map(p => ({
@@ -119,6 +137,14 @@ window.PG = window.PG || {};
             const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 140;
             particles.push({ x: VW / 2, y: base - 12, c: fire[i % 5], s: 1 + (i % 2), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.6 + Math.random() });
           }
+          // splinters from the bed and clods of soil
+          const chips = ['#a8723a', '#7d4c25', '#d29a5a', '#5a3820', '#432814'];
+          for (let i = 0; i < 60; i++) {
+            particles.push({
+              x: BX * S + Math.random() * 68, y: BY * S + 4 + Math.random() * 24, c: chips[i % 5], s: 2,
+              vx: (Math.random() - 0.5) * 160, vy: -50 - Math.random() * 120,
+            });
+          }
         }
 
         function frame(now) {
@@ -130,23 +156,29 @@ window.PG = window.PG || {};
           const sx = Math.round((Math.random() - 0.5) * 2 * shake);
           const sy = Math.round((Math.random() - 0.5) * 2 * shake);
 
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
           ctx.setTransform(1, 0, 0, 1, sx, sy);
-          drawScene(ctx, t);
+          ctx.drawImage(bg, 0, 0);
 
           if (t < 4.5) {
             // Phase 1 and 2: trembling plant, countdown, red flashes
             const flashRate = t < 1.5 ? 0 : 2 + (t - 1.5) * 4;
             const red = flashRate && Math.floor(t * flashRate) % 2 === 0;
-            const wob = t > 0.6 ? Math.round(Math.sin(t * 40) * Math.min(2, t / 2)) : 0;
+            const wob = t > 0.6 ? Math.round(Math.sin(t * 40) * Math.min(1, t / 2.5)) : 0;
             ctx.save();
-            ctx.translate(px0 + wob, 0);
             ctx.scale(S, S);
-            PG.drawSprite(ctx, rows, 0, base / S, { tint: red ? () => '#ff3b3b' : null });
+            PG.drawBed(ctx, BX, BY);
+            PG.drawBedPlant(ctx, BX + wob, BY, plant.species, 4, { tint: red ? () => '#ff3b3b' : null });
             ctx.restore();
+            vignette(ctx, Math.min(0.55, Math.max(0, t - 0.4) * 0.14));
             if (t >= 1.5) {
               const n = 3 - Math.floor(t - 1.5);
               count.textContent = n > 0 ? n : '';
               if (n !== lastBeep && n > 0) { beep(n === 1 ? 880 : 660, 0.18); lastBeep = n; }
+              const beat = (t - 1.5) % 1;
+              ctx.fillStyle = 'rgba(224,57,62,' + (0.32 * (1 - beat)).toFixed(3) + ')';
+              ctx.fillRect(-8, -8, VW + 16, VH + 16);
             } else {
               banner.classList.toggle('on', Math.floor(t * 4) % 2 === 0);
             }
@@ -154,11 +186,10 @@ window.PG = window.PG || {};
             count.textContent = '';
             if (!boomed) { boomed = true; boom(); spawn(); banner.classList.add('on'); banner.textContent = 'KA-BOOM'; }
             const dt = 1 / 60;
-            // Crater and stump
-            ctx.fillStyle = '#1b1b2a'; ctx.fillRect(46, 61, 36, 6);
-            ctx.fillStyle = '#2e1a10'; ctx.fillRect(50, 60, 28, 3);
-            ctx.save(); ctx.translate(px0, 0); ctx.scale(S, S);
-            PG.drawSprite(ctx, PG.STUMP, 0, base / S + 1);
+            // Charred bed and stump
+            ctx.save(); ctx.scale(S, S);
+            PG.drawBed(ctx, BX, BY, { charred: true, t });
+            PG.drawSprite(ctx, PG.STUMP, BX + 9, BY + 10);
             ctx.restore();
             // Shockwave ring
             const r = (t - 4.5) * 90;
@@ -172,7 +203,7 @@ window.PG = window.PG || {};
             for (const p of particles) {
               if (p.life !== undefined) { p.life -= dt; if (p.life <= 0) continue; }
               p.vy += 220 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-              if (p.floor === undefined) p.floor = 64 + Math.random() * (VH - 66);
+              if (p.floor === undefined) p.floor = 70 + Math.random() * (VH - 72);
               if (p.y > p.floor && p.vy > 0) { p.y = p.floor; p.vy *= -0.25; p.vx *= 0.5; }
               ctx.fillStyle = p.c;
               ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
