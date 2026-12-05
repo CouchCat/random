@@ -115,11 +115,12 @@ window.PG = window.PG || {};
       let col;
       if (m === 0) {
         const below = y + 1 < h ? mask[i + w] : 0;
-        col = below === 1 ? C.grassLip : C.grass[clamp(Math.floor(n * 4), 0, 3)];
+        col = below === 1 ? (spec.grassLip || C.grassLip) : (spec.grass || C.grass)[clamp(Math.floor(n * 4), 0, 3)];
       } else if (m === 1) {
         const edge = (x > 0 && mask[i - 1] === 0) || (x < w - 1 && mask[i + 1] === 0) ||
           (y > 0 && mask[i - w] === 0) || (y < h - 1 && mask[i + w] === 0);
-        col = edge ? C.dirtEdge : C.dirt[clamp(Math.floor(n * 3), 0, 2)];
+        if (spec.pathStyle === 'cobble') col = edge ? '#7d776e' : cobble(x, y);
+        else col = edge ? C.dirtEdge : C.dirt[clamp(Math.floor(n * 3), 0, 2)];
       } else if (m === 2) {
         const dist = Math.abs(x - PG.riverX(y));
         if (dist === 5) col = C.waterEdge;
@@ -133,6 +134,16 @@ window.PG = window.PG || {};
     }
     g.putImageData(img, 0, 0);
     return mask;
+  }
+
+  // Cobblestones in staggered rows, with mossy joints.
+  function cobble(x, y) {
+    const row = Math.floor(y / 3), cx = x + (row & 1) * 2, col = Math.floor(cx / 5);
+    if (y % 3 === 0 || cx % 5 === 0) return hash(col * 3 + x, row) > 0.86 ? '#5d8a3a' : '#7d776e';
+    if (y % 3 === 1 && cx % 5 === 1) return '#ddd7cc';
+    if (y % 3 === 2 && cx % 5 === 4) return '#938d83';
+    const k = hash(col, row);
+    return k < 0.33 ? '#b3ada3' : k < 0.66 ? '#c4beb3' : '#a8a298';
   }
 
   function freeRect(mask, w, h, x, y, ww, hh, blocked) {
@@ -152,6 +163,17 @@ window.PG = window.PG || {};
     }
     // flowers
     const petals = ['#f4f4f0', '#f4f4f0', '#f29bc0', '#f7d046', '#a8d8ff', '#e0393e', '#c39bf2'];
+    // patches of one color, like real wildflowers
+    for (let k = 0; k < (w * h / 2600) * density; k++) {
+      const [cx, cy] = at();
+      const pc = petals[Math.floor(rnd() * petals.length)];
+      for (let f = 0; f < 9; f++) {
+        const x = cx + Math.round((rnd() - 0.5) * 12), y = cy + Math.round((rnd() - 0.5) * 7);
+        if (!freeRect(mask, w, h, x - 1, y - 1, 3, 3, blocked)) continue;
+        if (rnd() < 0.5) { px(g, x, y, pc); px(g, x, y + 1, C.bladeDark); }
+        else { px(g, x - 1, y, pc); px(g, x + 1, y, pc); px(g, x, y - 1, pc); px(g, x, y + 1, pc); px(g, x, y, '#f7d046'); }
+      }
+    }
     for (let k = 0; k < (w * h / 230) * density; k++) {
       const [x, y] = at();
       if (!freeRect(mask, w, h, x - 1, y - 1, 3, 4, blocked)) continue;
@@ -231,6 +253,10 @@ window.PG = window.PG || {};
             const lum = nx * -0.45 + ny * -0.65 + nz * 0.62 + dith(x, y) * 0.35;
             tone = lum < -0.05 ? 1 : lum < 0.35 ? 2 : lum < 0.72 ? 3 : 4;
             if (tone > 1 && tone < 4 && hash(x * 3, y * 5) > 0.93) tone++;
+            if (pal.speckle && tone >= 2) {
+              const hs = hash(x * 7 + 1, y * 11 + 3);
+              if (hs > 0.9) tone = Math.max(1, tone - 1); else if (hs < 0.07) tone = 4;
+            }
           }
         }
         px(g, x, y, pal[tone]);
@@ -238,7 +264,7 @@ window.PG = window.PG || {};
     }
   };
 
-  PG.drawTree = function (g, cx, cy, r, rnd, part) {
+  PG.drawTree = function (g, cx, cy, r, rnd, part, pal) {
     if (part === 'shadow') {
       g.fillStyle = 'rgba(16,40,12,0.32)';
       blockEllipse(g, cx + 3, cy + r * 0.9, r * 1.05, r * 0.42);
@@ -256,7 +282,7 @@ window.PG = window.PG || {};
     }
     g.fillStyle = '#6b4226'; g.fillRect(tx - 2, bot - 1, 2, 2); g.fillRect(tx + tw, bot - 1, 2, 2);
     g.fillStyle = '#4a2c18'; g.fillRect(tx - 3, bot, 1, 1); g.fillRect(tx + tw + 1, bot, 2, 1);
-    PG.drawCanopy(g, cx, cy, r, rnd);
+    PG.drawCanopy(g, cx, cy, r, rnd, pal);
   };
 
   function drawBush(g, x, y, r, rnd) {
@@ -371,6 +397,30 @@ window.PG = window.PG || {};
     for (const pxl of [x0, (x0 + x1) >> 1, x1 - 1]) { g.fillRect(pxl, b.y0 - 2, 2, 3); g.fillRect(pxl, b.y1 - 1, 2, 3); }
   }
 
+  function drawReeds(g, h, rnd, bridges) {
+    for (let k = 0; k < Math.floor(h / 9); k++) {
+      const y = 4 + Math.floor(rnd() * (h - 8));
+      if (bridges.some(b => y > b.y0 - 5 && y < b.y1 + 8)) continue;
+      const side = rnd() < 0.5 ? -1 : 1;
+      const x = PG.riverX(y) + side * (6 + Math.floor(rnd() * 2));
+      for (let r = 0; r < 3; r++) {
+        const rx = x + r * side, tall = 3 + Math.floor(rnd() * 3);
+        g.fillStyle = r === 1 ? '#3f8a2e' : '#5fb042';
+        g.fillRect(rx, y - tall, 1, tall);
+        if (r === 1 && rnd() < 0.6) { g.fillStyle = '#6b4226'; g.fillRect(rx, y - tall - 2, 1, 2); }
+      }
+    }
+    // stones in the stream with a little foam
+    for (let k = 0; k < Math.max(2, Math.floor(h / 80)); k++) {
+      const y = 6 + Math.floor(rnd() * (h - 12));
+      if (bridges.some(b => y > b.y0 - 4 && y < b.y1 + 6)) continue;
+      const x = PG.riverX(y) + Math.floor((rnd() - 0.5) * 6);
+      g.fillStyle = '#8e8e9a'; g.fillRect(x, y, 2, 1);
+      g.fillStyle = '#c8c8d0'; g.fillRect(x, y - 1, 1, 1);
+      g.fillStyle = '#e8f8ff'; g.fillRect(x - 1, y + 1, 4, 1);
+    }
+  }
+
   function drawLilies(g, w, h, rnd, bridges) {
     for (let k = 0; k < Math.max(2, Math.floor(h / 70)); k++) {
       const y = 6 + Math.floor(rnd() * (h - 12));
@@ -381,6 +431,12 @@ window.PG = window.PG || {};
       px(g, x + 1, y - 1, rnd() < 0.5 ? '#f29bc0' : '#f4f4f0');
     }
   }
+
+  PG.paintTerrain = paintTerrain;
+  PG.paintDecor = paintDecor;
+  PG.freeRect = freeRect;
+  PG.hash = hash;
+  PG.px = px;
 
   // ---------- whole scene ----------
   // spec: { seed, dirt[], river, bridges[], trees[], bushes, blocked[], density, cottage, well, lamp }
@@ -398,7 +454,7 @@ window.PG = window.PG || {};
       else { px(g, x, y, '#c0c0c8'); px(g, x, y + 1, '#7a7a86'); }
     }
     for (const b of spec.bridges || []) drawBridge(g, b);
-    if (spec.river) drawLilies(g, w, h, rnd, spec.bridges || []);
+    if (spec.river) { drawLilies(g, w, h, rnd, spec.bridges || []); drawReeds(g, h, rnd, spec.bridges || []); }
     paintDecor(g, w, h, mask, rnd, blocked, spec.density || 1);
     for (let k = 0, placed = 0; k < 200 && placed < (spec.bushes || 0); k++) {
       const r = 4 + Math.floor(rnd() * 3);
@@ -515,7 +571,10 @@ window.PG = window.PG || {};
     }
   };
 
-  function drawMini(g, rows, x, baseY, tint) { PG.drawSprite(g, rows, x, baseY, { tint }); }
+  function drawMini(g, rows, x, baseY, tint) {
+    if (tint) PG.drawSprite(g, rows, x, baseY, { tint });
+    else PG.drawMiniImg(g, rows.join('/'), rows, x, baseY);
+  }
 
   // The plant and its companion crops inside a bed.
   PG.drawBedPlant = function (g, bx, by, species, stage, opts) {
@@ -531,7 +590,11 @@ window.PG = window.PG || {};
       g.fillStyle = PG.ACCENT[sp.id]; g.fillRect(bx + 3, by - 1, 3, 2);
       px(g, bx + 3, by - 1, '#ffffff');
     }
-    PG.drawSprite(g, PG.spriteFor(species, stage), bx + 9, by + 8, { sway: opts.sway, tint: opts.tint });
+    if (opts.tint) PG.drawSprite(g, PG.spriteFor(species, stage), bx + 9, by + 8, { sway: opts.sway, tint: opts.tint });
+    else {
+      if (stage >= 2) { g.fillStyle = 'rgba(20,8,0,0.35)'; g.fillRect(bx + 12, by + 7, 11, 2); }
+      PG.drawPlant(g, species, stage, bx + 9, by + 8, opts.sway, opts.look);
+    }
     if (tuft) for (const ox of front) drawMini(g, tuft, bx + ox + Math.floor((5 - tw) / 2), by + 13, opts.tint);
     if (stage >= 4 && opts.t != null) {
       const k = Math.floor(opts.t * 3 + (opts.i || 0)) % 4;
@@ -583,6 +646,14 @@ window.PG = window.PG || {};
       for (let k = 0; k < 2; k++) {
         const x = ((t * 2.5 + k * 170) % (W + 140)) - 70;
         PG.blockEllipse(g, x, (k * 97 + 60) % H, 34, 13);
+      }
+      // a few leaves drifting on the breeze
+      for (let k = 0; k < 7; k++) {
+        const x = Math.round(((hash(k, 5) * W) + t * (7 + k)) % (W + 20)) - 10;
+        const y = Math.round(((hash(k, 6) * H) + t * (4 + (k % 3) * 2)) % (H + 10)) - 5 + Math.round(Math.sin(t * 1.7 + k) * 3);
+        g.fillStyle = k % 3 === 0 ? '#e0b03a' : k % 3 === 1 ? '#7ccb55' : '#a6d65a';
+        g.fillRect(x, y, 2, 1);
+        if (Math.floor(t * 3 + k) % 2) g.fillRect(x + 1, y - 1, 1, 1);
       }
       // butterflies
       const cols = ['#f4f4f0', '#f7d046', '#f29bc0'];

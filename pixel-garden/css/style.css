@@ -235,3 +235,55 @@ table.log td.ic { width: 24px; }
 .tag.boom { background: var(--red); }
 select { font: inherit; background: var(--inset); color: var(--text); border: 3px solid var(--edge); padding: 4px 8px; }
 .status a { color: var(--gold); font-weight: 700; }
+
+/* ---------- logo and counters ---------- */
+.top h1 { display: flex; align-items: center; gap: 12px; }
+.top h1 .pixel-icon { filter: drop-shadow(3px 3px 0 #000); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.chip {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  background: var(--inset); border: 3px solid var(--edge); padding: 4px 10px; font-size: 14px;
+}
+.chip b { font-family: var(--label); font-size: 12px; color: var(--gold); }
+.chip.warn b { color: #ffb347; }
+.chip.bad b { color: #ff7a7a; }
+
+/* ---------- harvest grove ---------- */
+.grove-layout { max-width: 1500px; margin: 0 auto; padding: 18px 22px; }
+.grove-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.grove-bar h2 { margin-bottom: 6px; }
+.grove-sub { margin: 0; color: var(--muted); font-size: 15px; }
+.grove-tools { display: flex; align-items: center; gap: 8px; }
+.small-btn { font-size: 9px; padding: 8px 10px; margin: 0; }
+.grove-frame { position: relative; display: flex; flex-direction: column; align-items: center; }
+#grove {
+  display: block;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  border: 6px solid #7a5230;
+  box-shadow: 0 0 0 3px var(--edge), 6px 6px 0 3px rgba(0,0,0,0.45);
+  background: #5aab3a;
+}
+.month-tags { position: absolute; inset: 0; pointer-events: none; }
+.month-tag {
+  position: absolute; width: 152px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #f3e3bd; color: #2a1a0d; border: 3px solid #2a1a0d; padding: 3px 8px;
+  font-size: 13px; font-weight: 700; box-shadow: 3px 3px 0 rgba(0,0,0,0.5);
+}
+.month-tag::after {
+  content: ''; position: absolute; right: -11px; top: 50%; margin-top: -5px;
+  border: 5px solid transparent; border-left: 6px solid #2a1a0d;
+}
+
+/* ---------- stats pop-up ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 50; background: rgba(8,12,8,0.72);
+  display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; padding: 30px 16px;
+}
+.modal-box {
+  width: min(1100px, 100%); display: flex; flex-direction: column; gap: 16px;
+  background: #24170c; border: 4px solid var(--edge); padding: 18px;
+  box-shadow: inset 0 0 0 3px #4e3218, 8px 8px 0 rgba(0,0,0,0.5);
+}
+.modal-head { display: flex; justify-content: space-between; align-items: center; }
+.modal-head h2 { margin: 0; font-family: var(--label); font-size: 16px; color: var(--gold); text-shadow: 2px 2px 0 #000; }
+.table-wrap { overflow-x: auto; }

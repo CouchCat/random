@@ -153,7 +153,7 @@
     const stage = PG.stage(p, now);
     PG.drawBed(ctx, bx, by, { highlight });
     const sway = stage >= 2 && Math.floor(t * 1.2 + i * 0.7) % 2 === 0 ? 1 : 0;
-    PG.drawBedPlant(ctx, bx, by, p.species, stage, { sway, t, i });
+    PG.drawBedPlant(ctx, bx, by, p.species, stage, { sway, t, i, look: sel || hov ? 'gold' : 'dark' });
     if ((new Date(p.due) - now) < 86400000) PG.drawSign(ctx, bx, by, Math.floor(t * 3) % 2 ? '#f7d046' : '#f07c2a');
     if (sel) arrowAt = { x: bx + 17, y: by + 8 - PG.spriteFor(p.species, stage).length - 8 };
   }
@@ -238,8 +238,24 @@
     $('#ical').value = state.icalUrl || '';
     $('#skip-events').checked = !!state.skipEvents;
     $('#last-sync').textContent = state.lastSync ? 'Last sync: ' + new Date(state.lastSync).toLocaleString() : 'Never synced';
-    const harvested = Object.values(state.plants).filter(p => p.status === 'harvested').length;
+    const all = Object.values(state.plants);
+    const harvested = all.filter(p => p.status === 'harvested').length;
     $('#basket').textContent = harvested;
+    const now = new Date();
+    const growing = all.filter(p => p.status === 'growing');
+    const soon = growing.filter(p => new Date(p.due) - now < 86400000).length;
+    const week = growing.filter(p => new Date(p.due) - now < 7 * 86400000).length;
+    const boom = all.filter(p => p.status === 'exploded').length;
+    const chips = [['', growing.length, 'growing'], ['warn', soon, 'due within a day'], ['', week, 'due this week'], ['', harvested, 'harvested']];
+    if (boom) chips.push(['bad', boom, 'exploded']);
+    const box = $('#chips');
+    box.innerHTML = '';
+    for (const [cls, n, label] of chips) {
+      const c = document.createElement('span'); c.className = 'chip ' + cls;
+      const b = document.createElement('b'); b.textContent = n;
+      c.append(b, document.createTextNode(label));
+      box.appendChild(c);
+    }
   }
 
   function renderInfo() {
@@ -377,6 +393,7 @@
   window.addEventListener('resize', () => tip.classList.add('hidden'));
 
   // ---------- start ----------
+  $('.top h1').prepend(PG.iconCanvas(0, 2));
   renderSide();
   requestAnimationFrame(loop);
   if (state.icalUrl) sync(true);

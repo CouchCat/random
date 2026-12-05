@@ -408,16 +408,17 @@ PG.spritePixels = function (rows) {
 };
 
 // Small icon of the bloom sprite on its own canvas (used in lists and the log page).
+// Small icon of a plant on its own canvas (used in lists and the log page). Outlined like the garden.
 PG.iconCanvas = function (speciesIndex, scale, stage) {
   scale = scale || 2;
+  const img = PG.plantImg(speciesIndex, stage == null ? 4 : stage, 0, 'dark');
   const c = document.createElement('canvas');
-  c.width = PG.W * scale;
-  c.height = PG.H * scale;
+  c.width = img.width * scale;
+  c.height = img.height * scale;
   c.className = 'pixel-icon';
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.scale(scale, scale);
-  PG.drawSprite(ctx, PG.spriteFor(speciesIndex, stage == null ? 4 : stage), 0, PG.H);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
   return c;
 };
 
@@ -446,3 +447,75 @@ PG.MINI = {
   flytrap: ['r.r..', 'GGg..', '.gG.l', '.lGG.'],
   pumpkin: ['..g..', '.oOo.', 'oOoOo', '.oOo.'],
 };
+
+// ---------- cached, outlined sprite images ----------
+// Drawing plants pixel by pixel every frame is slow, so each look is painted once
+// onto a small canvas and reused. Plants get a dark outline, the classic 16-bit look.
+PG.PALETTE.K = '#14281a'; // outline
+PG.PALETTE.Z = '#ffe066'; // gold outline for a hovered plant
+
+(function () {
+  const rowsCache = {};
+  const base = PG.spriteFor;
+  PG.spriteFor = function (speciesIndex, stage) {
+    const key = speciesIndex + ':' + stage;
+    return rowsCache[key] || (rowsCache[key] = base(speciesIndex, stage));
+  };
+
+  // Shift the top half one pixel right: the second frame of a gentle sway.
+  PG.swayRows = function (rows) {
+    const half = rows.length * 0.5;
+    return rows.map((r, j) => (j < half ? '.' + r.slice(0, -1) : r));
+  };
+
+  // Add a one-pixel outline on the sides and top (not below: the plant stands in soil).
+  PG.outlineRows = function (rows, ch) {
+    const h = rows.length, w = rows[0].length;
+    const solid = (i, j) => j >= 0 && j < h && i >= 0 && i < w && rows[j][i] !== '.';
+    const out = [];
+    for (let j = -1; j < h; j++) {
+      let line = '';
+      for (let i = -1; i <= w; i++) {
+        if (solid(i, j)) { line += rows[j][i]; continue; }
+        line += (solid(i - 1, j) || solid(i + 1, j) || solid(i, j - 1) || solid(i, j + 1)) ? ch : '.';
+      }
+      out.push(line);
+    }
+    return out;
+  };
+
+  const imgCache = {};
+  // look: 'dark' outline, 'gold' outline (hover) or 'none'
+  PG.plantImg = function (species, stage, sway, look) {
+    const key = species + ':' + stage + ':' + (sway ? 1 : 0) + ':' + look;
+    let img = imgCache[key];
+    if (img) return img;
+    let rows = PG.spriteFor(species, stage);
+    if (sway) rows = PG.swayRows(rows);
+    if (look !== 'none') rows = PG.outlineRows(rows, look === 'gold' ? 'Z' : 'K');
+    else rows = rows.map(r => '.' + r + '.');
+    img = document.createElement('canvas');
+    img.width = rows[0].length;
+    img.height = rows.length;
+    PG.drawSprite(img.getContext('2d'), rows, 0, rows.length);
+    return (imgCache[key] = img);
+  };
+
+  // Draw a plant whose stem sits at (x, baseY), like PG.drawSprite does.
+  PG.drawPlant = function (g, species, stage, x, baseY, sway, look) {
+    const img = PG.plantImg(species, stage, sway, look || 'dark');
+    g.drawImage(img, x - 1, baseY - img.height);
+  };
+
+  const miniCache = {};
+  PG.drawMiniImg = function (g, key, rows, x, baseY) {
+    let img = miniCache[key];
+    if (!img) {
+      img = document.createElement('canvas');
+      img.width = rows[0].length; img.height = rows.length;
+      PG.drawSprite(img.getContext('2d'), rows, 0, rows.length);
+      miniCache[key] = img;
+    }
+    g.drawImage(img, x, baseY - img.height);
+  };
+})();

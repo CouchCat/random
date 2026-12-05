@@ -54,7 +54,77 @@
     renderMonths(harv);
     renderShelf(harv);
     renderRows(list);
+    renderGrove(harv, onTime.length);
   }
+
+  // ---------- the grove ----------
+  const tip = $('#tip');
+  const grove = PG.Grove($('#grove'), {
+    onHover(e, ev) {
+      if (!e) { tip.classList.add('hidden'); return; }
+      tip.innerHTML = '';
+      const strong = document.createElement('strong'); strong.textContent = e.title; tip.appendChild(strong);
+      const lines = [
+        PG.SPECIES[e.species % PG.SPECIES.length].name + (e.course ? ' · ' + e.course : ''),
+        'Harvested ' + new Date(e.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (e.late ? ' · turned in late' : ' · on time'),
+      ];
+      for (const l of lines) { const d = document.createElement('div'); d.textContent = l; tip.appendChild(d); }
+      tip.style.left = Math.min(window.innerWidth - 300, ev.clientX + 14) + 'px';
+      tip.style.top = (ev.clientY + 14) + 'px';
+      tip.classList.remove('hidden');
+    },
+    onLayout: placeMonthTags,
+  });
+  let groveEntries = [];
+
+  function renderGrove(harv, onTime) {
+    groveEntries = harv.slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+    grove.setEntries(groveEntries);
+    $('#grove-empty').classList.toggle('hidden', groveEntries.length > 0);
+    const n = groveEntries.length;
+    $('#grove-sub').textContent = n
+      ? n + (n === 1 ? ' assignment' : ' assignments') + ' in bloom, ' + onTime + ' of them on time. Oldest by the gazebo, newest by the fountain.'
+      : 'Every assignment you finish blooms here.';
+  }
+
+  // Month name tags beside the row where each month begins (only when there is room).
+  function placeMonthTags(world) {
+    const box = $('#month-tags');
+    box.innerHTML = '';
+    const canvas = $('#grove');
+    const s = world.scale || 1;
+    const room = canvas.offsetLeft;
+    if (room < 170) return;
+    const byRow = new Map();
+    let lastKey = '';
+    groveEntries.forEach((e, i) => {
+      const d = new Date(e.at), key = d.getFullYear() + '-' + d.getMonth();
+      if (key === lastKey) return;
+      lastKey = key;
+      const row = PG.GROVE.slot(i).row;
+      if (!byRow.has(row)) byRow.set(row, []);
+      byRow.get(row).push(d);
+    });
+    for (const [row, dates] of byRow) {
+      const last = dates[dates.length - 1];
+      const text = dates.length === 1
+        ? last.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+        : dates.map(d => d.toLocaleDateString(undefined, { month: 'short' })).join(' · ') + ' ' + last.getFullYear();
+      const tag = document.createElement('div');
+      tag.className = 'month-tag';
+      tag.textContent = text;
+      tag.style.top = (canvas.offsetTop + canvas.clientTop + (PG.GROVE.bedTop(row) - 2) * s) + 'px';
+      tag.style.left = (room - 168) + 'px';
+      box.appendChild(tag);
+    }
+  }
+
+  // ---------- stats pop-up ----------
+  const modal = $('#stats-modal');
+  $('#open-stats').addEventListener('click', () => { modal.classList.remove('hidden'); $('#close-stats').focus(); });
+  $('#close-stats').addEventListener('click', () => modal.classList.add('hidden'));
+  modal.addEventListener('click', ev => { if (ev.target === modal) modal.classList.add('hidden'); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') modal.classList.add('hidden'); });
 
   function bestStreak(harv) {
     let best = 0, cur = 0;
@@ -159,6 +229,7 @@
     }
   });
 
+  $('.top h1').prepend(PG.iconCanvas(0, 2));
   fillYears();
   render();
 })();
