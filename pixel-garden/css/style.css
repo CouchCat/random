@@ -234,3 +234,4 @@ table.log td.ic { width: 24px; }
 .tag.late { background: #b5822a; }
 .tag.boom { background: var(--red); }
 select { font: inherit; background: var(--inset); color: var(--text); border: 3px solid var(--edge); padding: 4px 8px; }
+.status a { color: var(--gold); font-weight: 700; }

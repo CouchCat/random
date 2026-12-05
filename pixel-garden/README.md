@@ -7,7 +7,13 @@ A 16-bit garden where every Schoology assignment gets its own raised bed: a cott
 - **Late means it explodes.** When an assignment goes overdue, a cutscene plays that you have to watch to the end before you can close it. The bed stays charred and smoking until you clear it.
 - **Harvest when done.** Click a plant, then **DONE! HARVEST**. It goes into your collection and the **Harvest Log** page, which shows the school year: totals, on-time rate, a day-by-day grid, harvests per month and every entry.
 
-## Run it (Windows)
+## Play it online
+
+https://couchcat.github.io/random/
+
+The web version can't sync your Schoology link by itself, because Schoology doesn't let other websites read its calendar. Download the `.ics` file (the garden gives you a link) and press **UPLOAD .ICS**. For automatic syncing, run it on your computer instead (below). Each copy keeps its own garden in that browser, so use the backup buttons on the log page to move between them.
+
+## Run it on your computer (Windows, syncs automatically)
 
 1. Install Python 3 if you don't have it (python.org, tick "Add to PATH").
 2. Double-click `start-garden.bat`. Your browser opens `http://localhost:8642`.

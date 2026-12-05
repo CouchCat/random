@@ -8,6 +8,7 @@
   const effects = [];
 
   const $ = s => document.querySelector(s);
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const canvas = $('#garden');
   const ctx = canvas.getContext('2d');
   const tip = $('#tip');
@@ -30,7 +31,8 @@
   async function fetchFeed(url) {
     url = url.trim().replace(/^webcal:\/\//i, 'https://');
     const tries = [];
-    if (location.protocol.startsWith('http')) tries.push('/proxy?url=' + encodeURIComponent(url));
+    // serve.py (start-garden.bat) runs a small fetcher on your own computer.
+    if (LOCAL) tries.push('/proxy?url=' + encodeURIComponent(url));
     tries.push(url);
     let lastErr;
     for (const u of tries) {
@@ -55,7 +57,16 @@
       status(summaryText(sum));
       checkLate();
     } catch (e) {
-      status('Could not read the feed (' + e.message + '). Open the garden with start-garden.bat so it can fetch Schoology, or download the .ics file and use Upload.', true);
+      status(LOCAL
+        ? 'Could not read the feed (' + e.message + '). Check the link, or download the .ics file and use Upload.'
+        : 'Schoology does not let websites read its calendar link directly, so this web version cannot sync on its own. For automatic syncing, run start-garden.bat on your computer. Or download the .ics here and press UPLOAD .ICS: ', true);
+      if (!LOCAL) {
+        const a = document.createElement('a');
+        a.href = state.icalUrl.trim().replace(/^webcal:\/\//i, 'https://');
+        a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = 'Download my .ics';
+        $('#status').appendChild(a);
+      }
     }
   }
 
