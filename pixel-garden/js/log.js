@@ -19,12 +19,35 @@
       sel.appendChild(o);
     });
     const all = document.createElement('option'); all.value = 'all'; all.textContent = 'All time'; sel.appendChild(all);
+    fillMonths();
   }
 
   function entriesFor(v) {
-    if (v === 'all') return state.log.slice();
+    const m = $('#month').value;
+    const inMonth = e => m === 'all' || new Date(e.at).getMonth() === +m;
+    if (v === 'all') return state.log.filter(inMonth);
     const [a, b] = yearRange(+v);
-    return state.log.filter(e => { const d = new Date(e.at); return d >= a && d < b; });
+    return state.log.filter(e => { const d = new Date(e.at); return d >= a && d < b && inMonth(e); });
+  }
+
+  // Months in school-year order (Aug to Jul), labelled with how many harvests each holds.
+  function fillMonths() {
+    const sel = $('#month'), keep = sel.value || 'all', v = $('#year').value;
+    const range = v === 'all' ? null : yearRange(+v);
+    const counts = new Array(12).fill(0);
+    state.log.forEach(e => {
+      const d = new Date(e.at);
+      if (e.type === 'harvest' && (!range || (d >= range[0] && d < range[1]))) counts[d.getMonth()]++;
+    });
+    sel.innerHTML = '';
+    const all = document.createElement('option'); all.value = 'all'; all.textContent = 'All months'; sel.appendChild(all);
+    for (let i = 0; i < 12; i++) {
+      const mi = (i + 7) % 12;
+      const o = document.createElement('option'); o.value = mi;
+      o.textContent = new Date(2000, mi, 1).toLocaleDateString(undefined, { month: 'long' }) + (counts[mi] ? ' (' + counts[mi] + ')' : '');
+      sel.appendChild(o);
+    }
+    sel.value = keep;
   }
 
   function render() {
@@ -81,6 +104,9 @@
     groveEntries = harv.slice().sort((a, b) => new Date(a.at) - new Date(b.at));
     grove.setEntries(groveEntries);
     $('#grove-empty').classList.toggle('hidden', groveEntries.length > 0);
+    $('#grove-empty').textContent = $('#month').value !== 'all'
+      ? 'Nothing harvested that month. Pick another month, or All months.'
+      : 'Nothing harvested yet this year. When you finish an assignment, press DONE! HARVEST in your garden and it blooms here for good.';
     const n = groveEntries.length;
     $('#grove-sub').textContent = n
       ? n + (n === 1 ? ' assignment' : ' assignments') + ' in bloom, ' + onTime + ' of them on time. Oldest by the waterfall, newest by the spring.'
@@ -203,7 +229,8 @@
     if (!tb.children.length) tb.innerHTML = '<tr><td colspan="6" class="muted">Nothing harvested yet this year. Finish an assignment and press DONE! HARVEST in the garden.</td></tr>';
   }
 
-  $('#year').addEventListener('change', render);
+  $('#year').addEventListener('change', () => { fillMonths(); render(); });
+  $('#month').addEventListener('change', render);
 
   $('#export').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });

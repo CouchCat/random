@@ -5,7 +5,7 @@ window.PG = window.PG || {};
 
 (function () {
   const G = PG.GROVE = {
-    W: 320, TOP: 100, ROW: 42, BOTTOM: 68,
+    W: 320, BASE: 320, TOP: 100, ROW: 42, BOTTOM: 68,
     PER_BED: 5, BED_W: 120, BED_D: 18, BED_F: 5,
     LEFT: 26, RIGHT: 175, PATH_X: 160, MIN_ROWS: 2,
   };
@@ -471,19 +471,21 @@ window.PG = window.PG || {};
     const rnd = PG.rng(5151 + rows);
     const rowsEnd = G.rowTop(rows);
     const springY = rowsEnd + 32;
+    // The core scene is G.BASE wide and sits in the middle; any extra width becomes more jungle.
+    const OX = Math.floor((W - G.BASE) / 2), CW = G.BASE;
 
     const paths = [
-      { x0: G.PATH_X - 9, x1: G.PATH_X + 9, y0: LAGOON.y + LAGOON.ry - 2, y1: springY, round: 2 },
+      { x0: OX + G.PATH_X - 9, x1: OX + G.PATH_X + 9, y0: LAGOON.y + LAGOON.ry - 2, y1: springY, round: 2 },
     ];
     const mask = PG.paintTerrain(g, W, H, { dirt: paths, grass: GRASS, grassLip: '#1a4a22', pathStyle: 'earth' });
 
     const blocked = [
       { x0: 0, x1: W, y0: 0, y1: 98 },
-      { x0: G.PATH_X - 50, x1: G.PATH_X + 50, y0: springY - 24, y1: springY + 18 },
+      { x0: OX + G.PATH_X - 50, x1: OX + G.PATH_X + 50, y0: springY - 24, y1: springY + 18 },
     ];
     for (let r = 0; r < rows; r++) {
-      blocked.push({ x0: G.LEFT - 2, x1: G.LEFT + G.BED_W + 3, y0: G.rowTop(r) - 1, y1: G.bedTop(r) + G.BED_D + G.BED_F + 3 });
-      blocked.push({ x0: G.RIGHT - 2, x1: G.RIGHT + G.BED_W + 3, y0: G.rowTop(r) - 1, y1: G.bedTop(r) + G.BED_D + G.BED_F + 3 });
+      blocked.push({ x0: OX + G.LEFT - 2, x1: OX + G.LEFT + G.BED_W + 3, y0: G.rowTop(r) - 1, y1: G.bedTop(r) + G.BED_D + G.BED_F + 3 });
+      blocked.push({ x0: OX + G.RIGHT - 2, x1: OX + G.RIGHT + G.BED_W + 3, y0: G.rowTop(r) - 1, y1: G.bedTop(r) + G.BED_D + G.BED_F + 3 });
     }
     // dappled shade from the canopy overhead
     for (let k = 0; k < W * H / 700; k++) {
@@ -499,7 +501,7 @@ window.PG = window.PG || {};
     // the deep canopy wall along the top
     for (let x = -10; x <= W + 10; x += 16 + Math.floor(rnd() * 6)) PG.drawCanopy(g, x, -2 + Math.floor(rnd() * 5), 13 + Math.floor(rnd() * 5), rnd, DEEP);
     for (let x = -4; x <= W + 10; x += 20 + Math.floor(rnd() * 8)) {
-      if (x > 100 && x < 220) continue;
+      if (x > OX + 100 && x < OX + 220) continue;
       PG.drawCanopy(g, x, 16 + Math.floor(rnd() * 6), 12 + Math.floor(rnd() * 4), rnd, [JUNGLE, TEAL][Math.floor(rnd() * 2)]);
     }
     // background leaves poking out of the canopy
@@ -509,6 +511,8 @@ window.PG = window.PG || {};
     }
 
     const fixtures = { torches: [], glow: [], vines: [], perches: [] };
+    g.save();
+    g.translate(OX, 0);
     drawCliff(g, rnd);
     drawFall(g);
     drawLagoon(g, rnd);
@@ -572,9 +576,9 @@ window.PG = window.PG || {};
     const trees = [];
     for (let y = 104; y < H - 10; y += 20 + Math.floor(rnd() * 6)) {
       trees.push({ x: 2 + Math.floor(rnd() * 5), y, r: 12 + Math.floor(rnd() * 4) });
-      trees.push({ x: W - 2 - Math.floor(rnd() * 5), y: y + 10, r: 12 + Math.floor(rnd() * 4) });
+      trees.push({ x: CW - 2 - Math.floor(rnd() * 5), y: y + 10, r: 12 + Math.floor(rnd() * 4) });
     }
-    for (let x = -4; x <= W + 6; x += 20 + Math.floor(rnd() * 8)) {
+    for (let x = -4; x <= CW + 6; x += 20 + Math.floor(rnd() * 8)) {
       if (Math.abs(x - G.PATH_X) < 46) continue;
       trees.push({ x, y: H - 1 + Math.floor(rnd() * 5), r: 12 + Math.floor(rnd() * 5) });
     }
@@ -587,19 +591,43 @@ window.PG = window.PG || {};
       // aerial roots and flowering lianas under the crown
       for (let k = 0; k < 2; k++) {
         const vx = Math.round(t.x + (rnd() - 0.5) * t.r * 1.2);
-        if (vx > 22 && vx < W - 22) continue;
+        if (vx > 22 && vx < CW - 22) continue;
         vineStatic(g, vx, Math.round(t.y + t.r * 0.5), 6 + Math.floor(rnd() * 8), rnd);
       }
     }
     for (let r = 0; r < rows; r++) {
       const y = G.bedTop(r) + 22;
-      if (r % 2 === 0) palm(g, 6, y, 34, 0.25, rnd, true); else palm(g, W - 8, y, 34, -0.25, rnd, true);
+      if (r % 2 === 0) palm(g, 6, y, 34, 0.25, rnd, true); else palm(g, CW - 8, y, 34, -0.25, rnd, true);
+    }
+    g.restore();
+
+    // extra jungle filling the space on both sides of the core scene
+    for (const [z0, z1] of [[0, OX], [OX + CW, W]]) {
+      if (z1 - z0 < 6) continue;
+      const items = [];
+      for (let y = 30; y < H + 6; y += 20 + Math.floor(rnd() * 6)) {
+        for (let x = z0 + 6 + Math.floor(rnd() * 8); x < z1 - 2; x += 22 + Math.floor(rnd() * 8)) {
+          const k = rnd();
+          items.push({ x: x + Math.floor((rnd() - 0.5) * 8), y: y + Math.floor((rnd() - 0.5) * 6), kind: k < 0.55 ? 'tree' : k < 0.68 ? 'palm' : k < 0.84 ? 'banana' : 'monstera', r: 11 + Math.floor(rnd() * 6), pal: [JUNGLE, TEAL, LIME][Math.floor(rnd() * 3)] });
+        }
+      }
+      items.sort((a, b) => a.y - b.y);
+      for (const it of items) if (it.kind === 'tree') PG.drawTree(g, it.x, it.y, it.r, rnd, 'shadow');
+      for (const it of items) {
+        if (it.kind === 'tree') {
+          PG.drawTree(g, it.x, it.y, it.r, rnd, 'body', it.pal);
+          if (rnd() < 0.5) vineStatic(g, Math.round(it.x + (rnd() - 0.5) * it.r), Math.round(it.y + it.r * 0.5), 6 + Math.floor(rnd() * 8), rnd);
+          if (rnd() < 0.4) for (let q = 0; q < 3; q++) hibiscus(g, it.x - it.r + 3 + Math.floor(rnd() * (2 * it.r - 6)), it.y - it.r * 0.5 + Math.floor(rnd() * it.r), FLOWERS[Math.floor(rnd() * FLOWERS.length)]);
+        } else if (it.kind === 'palm') palm(g, it.x, it.y + 14, 30 + Math.floor(rnd() * 20), (rnd() - 0.5) * 0.8, rnd);
+        else if (it.kind === 'banana') banana(g, it.x, it.y + 8, rnd, 0.9 + rnd() * 0.3);
+        else monstera(g, it.x, it.y + 8, rnd, 0.8 + rnd() * 0.3);
+      }
     }
 
     // hanging vines that sway (drawn live)
     for (let x = 4; x < W; x += 9 + Math.floor(rnd() * 12)) {
-      if (x > FALL.x0 - 6 && x < FALL.x1 + 6) continue;
-      fixtures.vines.push({ x, y: 4 + Math.floor(rnd() * 10), len: 10 + Math.floor(rnd() * (x < 100 || x > 220 ? 26 : 12)), ph: rnd() * 6, flower: rnd() < 0.5 ? FLOWERS[Math.floor(rnd() * 3)] : null });
+      if (x > OX + FALL.x0 - 6 && x < OX + FALL.x1 + 6) continue;
+      fixtures.vines.push({ x, y: 4 + Math.floor(rnd() * 10), len: 10 + Math.floor(rnd() * (x < OX + 100 || x > OX + 220 ? 26 : 12)), ph: rnd() * 6, flower: rnd() < 0.5 ? FLOWERS[Math.floor(rnd() * 3)] : null });
     }
 
     // who walks the grove: a gardener on her rounds, an explorer, a kid with a butterfly net, and a capybara
@@ -624,7 +652,7 @@ window.PG = window.PG || {};
 
     // soft green light over everything
     g.fillStyle = 'rgba(160,255,170,0.035)'; g.fillRect(0, 0, W, H);
-    return { canvas: c, fixtures };
+    return { canvas: c, fixtures, ox: OX };
   }
 
   // Large dark leaves in the corners, in front of everything.
@@ -650,7 +678,8 @@ window.PG = window.PG || {};
     const c = document.createElement('canvas');
     c.width = W + 80; c.height = H;
     const g = c.getContext('2d');
-    const bands = [{ x: 30, w: 18 }, { x: 96, w: 10 }, { x: 160, w: 26 }, { x: 236, w: 14 }, { x: 300, w: 9 }];
+    const bands = [];
+    for (let x = 30, k = 0; x < W; x += 50 + ((k * 37) % 40), k++) bands.push({ x, w: [18, 10, 26, 14, 9][k % 5] });
     for (const b of bands) {
       for (let y = 0; y < H; y++) {
         const x0 = Math.round(b.x - y * 0.4 + 60);
@@ -729,9 +758,16 @@ window.PG = window.PG || {};
     let entries = [], world = null, rays = null, front = null, hover = -1;
     const onHover = opts && opts.onHover;
 
+    // Whole-number pixel scale (up to 3x), with the world as wide as the box so the jungle fills it.
+    function size() {
+      const avail = Math.max(200, canvas.parentElement.clientWidth - 12);
+      const s = Math.min(3, Math.floor(avail / G.BASE));
+      return s < 1 ? { s: avail / G.BASE, W: G.BASE } : { s, W: Math.floor(avail / s) };
+    }
+
     function rebuild() {
       const rows = G.rows(entries.length);
-      const W = G.W, H = G.height(rows);
+      const W = size().W, H = G.height(rows);
       canvas.width = W; canvas.height = H;
       world = Object.assign({ rows, W, H }, buildStatic(W, H, rows, entries));
       rays = buildRays(W, H);
@@ -741,14 +777,18 @@ window.PG = window.PG || {};
     }
 
     function fit() {
-      const avail = canvas.parentElement.clientWidth - 12;
-      let s = avail / canvas.width;
-      if (s >= 2) s = Math.min(3, Math.floor(s));
+      const s = size().s;
       canvas.style.width = Math.floor(canvas.width * s) + 'px';
       canvas.style.height = Math.floor(canvas.height * s) + 'px';
       world && (world.scale = s);
     }
-    window.addEventListener('resize', () => { if (world) { fit(); if (opts && opts.onLayout) opts.onLayout(world); } });
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (!world) return;
+      fit();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (size().W !== world.W) rebuild(); else if (opts && opts.onLayout) opts.onLayout(world); }, 200);
+    });
 
     function frame(ms) {
       const t = ms / 1000, hour = new Date().getHours();
@@ -756,6 +796,9 @@ window.PG = window.PG || {};
       const W = world.W, H = world.H, f = world.fixtures;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(world.canvas, 0, 0);
+      const OX = world.ox;
+      ctx.save();
+      ctx.translate(OX, 0);
 
       // the waterfall pours
       for (let k = 0; k < 46; k++) {
@@ -784,6 +827,7 @@ window.PG = window.PG || {};
         ctx.fillStyle = '#e8fffb'; ctx.fillRect(Math.round(x), Math.round(y), 2, 1);
       }
 
+      ctx.restore();
       // swaying vines
       for (const v of f.vines) {
         for (let i = 0; i < v.len; i++) {
@@ -795,6 +839,8 @@ window.PG = window.PG || {};
         }
       }
 
+      ctx.save();
+      ctx.translate(OX, 0);
       // the harvested plants
       for (let i = 0; i < entries.length; i++) {
         const s = G.slot(i), e = entries[i];
@@ -817,19 +863,20 @@ window.PG = window.PG || {};
       }
 
       PG.drawFolk(ctx, f.folk, t);
+      // hummingbirds visiting the harvest
+      if (!night && entries.length) {
+        for (let k = 0; k < 2; k++) {
+          const hop = Math.floor(t / 4 + k * 2.1);
+          const s = G.slot(Math.floor(PG.hash(hop, k + 40) * entries.length));
+          const dir = PG.hash(hop, k) > 0.5 ? 1 : -1;
+          hummingbird(ctx, Math.round(s.x + 8 - dir * 8 + Math.sin(t * 5 + k) * 1.5), Math.round(s.base - 20 + Math.cos(t * 4 + k) * 2), t, dir);
+        }
+      }
+      ctx.restore();
 
       if (!night) {
-        // hummingbirds visiting the harvest
-        if (entries.length) {
-          for (let k = 0; k < 2; k++) {
-            const hop = Math.floor(t / 4 + k * 2.1);
-            const s = G.slot(Math.floor(PG.hash(hop, k + 40) * entries.length));
-            const dir = PG.hash(hop, k) > 0.5 ? 1 : -1;
-            hummingbird(ctx, Math.round(s.x + 8 - dir * 8 + Math.sin(t * 5 + k) * 1.5), Math.round(s.base - 20 + Math.cos(t * 4 + k) * 2), t, dir);
-          }
-        }
         // blue morphos
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < Math.round(5 * W / G.BASE); k++) {
           const x = Math.round(((k * 67 + t * (6 + k * 2)) % (W - 30)) + 15);
           const y = Math.round(PG.hash(k, 21) * (H - 80) + 40 + Math.sin(t * 1.8 + k) * 7);
           morpho(ctx, x, y, Math.floor(t * 6 + k) % 2 === 0);
@@ -847,13 +894,16 @@ window.PG = window.PG || {};
       }
 
       // mist drifting off the water
+      ctx.save();
+      ctx.translate(OX, 0);
       for (let k = 0; k < 4; k++) {
         ctx.fillStyle = 'rgba(235,252,255,' + (night ? 0.05 : 0.09) + ')';
         PG.blockEllipse(ctx, Math.round(LAGOON.x + Math.sin(t * 0.25 + k * 1.7) * 34), FALL.y1 - 2 + k * 4, 22 + k * 4, 2);
         PG.blockEllipse(ctx, Math.round(f.spring.x + Math.sin(t * 0.2 + k * 2.1) * 30), f.spring.y - 4 + k * 3, 18 + k * 4, 2);
       }
+      ctx.restore();
       // drifting leaves and petals
-      for (let k = 0; k < 16; k++) {
+      for (let k = 0; k < Math.round(16 * W / G.BASE); k++) {
         const x = Math.round((PG.hash(k, 31) * W + t * (5 + (k % 4) * 2) + Math.sin(t * 1.3 + k) * 5) % (W + 10)) - 5;
         const y = Math.round((PG.hash(k, 32) * H + t * (8 + (k % 5) * 2)) % (H + 10)) - 5;
         ctx.fillStyle = ['#7cc44a', '#e0b03a', '#f2689b', '#9bd650'][k % 4];
@@ -862,8 +912,11 @@ window.PG = window.PG || {};
 
       ctx.drawImage(front, 0, 0);
 
+      if (night) { ctx.fillStyle = 'rgba(4,16,34,0.55)'; ctx.fillRect(0, 0, W, H); }
+      else if (hour >= 17) { ctx.fillStyle = 'rgba(255,120,60,0.12)'; ctx.fillRect(0, 0, W, H); }
+      ctx.save();
+      ctx.translate(OX, 0);
       if (night) {
-        ctx.fillStyle = 'rgba(4,16,34,0.55)'; ctx.fillRect(0, 0, W, H);
         for (const g2 of f.glow) {
           const a = 0.18 + 0.08 * Math.sin(t * 1.5 + g2.x);
           ctx.fillStyle = 'rgba(60,255,230,' + a.toFixed(3) + ')'; PG.blockEllipse(ctx, g2.x, g2.y + 1, 6, 3);
@@ -878,8 +931,6 @@ window.PG = window.PG || {};
         }
         ctx.fillStyle = 'rgba(80,255,230,0.5)'; ctx.fillRect(48, 34, 1, 1); ctx.fillRect(67, 34, 1, 1);
         ctx.fillStyle = 'rgba(255,170,60,0.16)'; ctx.fillRect(53, 35, 10, 11);
-      } else if (hour >= 17) {
-        ctx.fillStyle = 'rgba(255,120,60,0.12)'; ctx.fillRect(0, 0, W, H);
       }
       // torches burn day and night
       for (const tc of f.torches) {
@@ -889,8 +940,9 @@ window.PG = window.PG || {};
         }
         flame(ctx, tc.x, tc.y, t, tc.big);
       }
+      ctx.restore();
       if (night) {
-        for (let k = 0; k < 34; k++) {
+        for (let k = 0; k < Math.round(34 * W / G.BASE); k++) {
           if (Math.sin(t * 2 + k * 3) < 0.1) continue;
           const x = Math.round(PG.hash(k, 1) * W + Math.sin(t * 0.5 + k) * 8);
           const y = Math.round(PG.hash(k, 2) * H + Math.cos(t * 0.4 + k * 2) * 6);
@@ -903,7 +955,7 @@ window.PG = window.PG || {};
 
     function pick(ev) {
       const r = canvas.getBoundingClientRect();
-      const x = (ev.clientX - r.left - canvas.clientLeft) * canvas.width / canvas.clientWidth;
+      const x = (ev.clientX - r.left - canvas.clientLeft) * canvas.width / canvas.clientWidth - (world ? world.ox : 0);
       const y = (ev.clientY - r.top - canvas.clientTop) * canvas.height / canvas.clientHeight;
       for (let i = 0; i < entries.length; i++) {
         const s = G.slot(i);
