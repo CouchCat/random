@@ -83,7 +83,7 @@
     $('#grove-empty').classList.toggle('hidden', groveEntries.length > 0);
     const n = groveEntries.length;
     $('#grove-sub').textContent = n
-      ? n + (n === 1 ? ' assignment' : ' assignments') + ' in bloom, ' + onTime + ' of them on time. Oldest by the gazebo, newest by the fountain.'
+      ? n + (n === 1 ? ' assignment' : ' assignments') + ' in bloom, ' + onTime + ' of them on time. Oldest by the waterfall, newest by the spring.'
       : 'Every assignment you finish blooms here.';
   }
 
@@ -230,6 +230,11 @@
   });
 
   $('.top h1').prepend(PG.iconCanvas(0, 2));
+  PG.cloud.absorbLink();
   fillYears();
   render();
+  // Bring in harvests made on your other devices.
+  if (PG.cloud.connected()) {
+    PG.cloud.pull(state).then(() => { fillYears(); render(); }).catch(() => { /* offline: show what is saved here */ });
+  }
 })();

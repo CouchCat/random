@@ -43,9 +43,28 @@
         </form>
         <details>
           <summary>Where do I find this link?</summary>
-          <p class="small">In Schoology open <b>Calendar</b>, click <b>Export</b> (top right), and copy the link it shows. It updates on its own, so you only paste it once. The garden re-syncs every 30 minutes while it is open.</p>
+          <p class="small">In Schoology open <b>Calendar</b>, click <b>Export</b> (top right), and copy the link it shows. It updates on its own, so you only paste it once. The garden re-syncs every 30 minutes while it is open. To sync without doing anything, set up SYNC DEVICES below.</p>
         </details>
         <label class="pixel-btn file-btn">UPLOAD .ICS<input id="ics-file" type="file" accept=".ics,text/calendar" hidden></label>
+      </section>
+
+      <section class="panel" id="cloud-panel">
+        <h2>SYNC DEVICES</h2>
+        <div id="cloud-off">
+          <p class="small">Use one garden on every device, and let it read Schoology by itself. It runs on a free script in your own Google account.</p>
+          <a class="pixel-btn" href="setup.html" target="_blank" rel="noopener">HOW TO SET IT UP</a>
+          <form id="cloud-form">
+            <label for="cloud-url">Your script's web app link</label>
+            <input id="cloud-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+            <button class="pixel-btn" type="submit">CONNECT</button>
+          </form>
+        </div>
+        <div id="cloud-on" class="hidden">
+          <p class="small" id="cloud-state"></p>
+          <button class="pixel-btn" id="cloud-copy" type="button">COPY LINK FOR ANOTHER DEVICE</button>
+          <p class="small muted">Open that link on your phone or another computer once and it joins this garden. Keep it private: anyone with it can see your garden.</p>
+          <button class="pixel-btn small-btn" id="cloud-disconnect" type="button">DISCONNECT THIS DEVICE</button>
+        </div>
       </section>
 
       <section class="panel">
@@ -70,7 +89,9 @@
   <script src="js/sprites.js"></script>
   <script src="js/ical.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/cloud.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/folk.js"></script>
   <script src="js/cutscene.js"></script>
   <script src="js/garden.js"></script>
 </body>

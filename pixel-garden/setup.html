@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up syncing · Pixel Garden</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>PIXEL GARDEN</h1>
+    <nav>
+      <a href="index.html">GARDEN</a>
+      <a href="log.html">HARVEST LOG</a>
+    </nav>
+  </header>
+
+  <main class="guide panel">
+    <h2>SET UP SYNCING (ABOUT 5 MINUTES, ONCE)</h2>
+    <p>This puts a tiny free script in your own Google account. Every device you connect shares one garden through it, and it reads your Schoology calendar for the site, so syncing happens by itself whenever the garden is open. You don't need to keep anything running.</p>
+    <p class="note">Use a personal Google account (like a Gmail). School accounts often block the "Anyone" setting in step 6.</p>
+
+    <h2>1. MAKE THE SCRIPT</h2>
+    <ol>
+      <li>Go to <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> and sign in. A new project opens with a file called <code>Code.gs</code>.</li>
+      <li>Click the project name at the top ("Untitled project") and call it <b>Pixel Garden Sync</b>.</li>
+      <li>Delete everything in <code>Code.gs</code>, then paste in the code below (the COPY button copies all of it).</li>
+      <li>Press the save icon (or Ctrl+S).</li>
+    </ol>
+    <div class="codebox">
+      <button class="pixel-btn small-btn" id="copy-code" type="button">COPY</button>
+      <pre id="code">Loading the script...</pre>
+    </div>
+
+    <h2>2. TURN IT ON</h2>
+    <ol start="5">
+      <li>Click the blue <b>Deploy</b> button (top right), then <b>New deployment</b>.</li>
+      <li>Next to "Select type", click the gear and choose <b>Web app</b>. Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Click <b>Deploy</b>.</li>
+      <li>Google asks you to authorize. Click <b>Authorize access</b>, pick your account, then <b>Advanced</b> and <b>Go to Pixel Garden Sync (unsafe)</b>, then <b>Allow</b>. It says "unsafe" only because Google hasn't reviewed a script you wrote yourself. It asks for two things: to keep its own small storage, and to fetch web pages (your Schoology calendar).</li>
+      <li>Copy the <b>Web app URL</b> it shows. It looks like <code>https://script.google.com/macros/s/.../exec</code>.</li>
+    </ol>
+
+    <h2>3. CONNECT YOUR GARDEN</h2>
+    <ol start="9">
+      <li>Open the <a href="index.html">garden</a>, paste that link into <b>SYNC DEVICES</b>, and press <b>CONNECT</b>. Your current garden is uploaded.</li>
+      <li>On that same box, press <b>COPY LINK FOR ANOTHER DEVICE</b>, send it to your phone or other computer (text or email it to yourself), and open it there once. That device joins the same garden for good.</li>
+    </ol>
+    <p class="note">Keep the device link private. It contains a secret key, and anyone with it can see and change your garden. If it ever leaks, open the script, choose <code>resetSync</code> in the function menu, press Run, and connect again.</p>
+
+    <h2>IF YOU CHANGE THE SCRIPT LATER</h2>
+    <p>Use <b>Deploy</b>, <b>Manage deployments</b>, the pencil icon, Version: <b>New version</b>, then <b>Deploy</b>. That keeps the same link, so your devices stay connected.</p>
+  </main>
+
+  <script>
+    fetch('apps-script/Code.gs').then(r => r.text()).then(t => { document.getElementById('code').textContent = t; });
+    document.getElementById('copy-code').addEventListener('click', async () => {
+      const b = document.getElementById('copy-code');
+      try { await navigator.clipboard.writeText(document.getElementById('code').textContent); b.textContent = 'COPIED!'; }
+      catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('code')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'PRESS CTRL+C'; }
+      setTimeout(() => { b.textContent = 'COPY'; }, 2000);
+    });
+  </script>
+</body>
+</html>

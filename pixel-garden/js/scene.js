@@ -120,6 +120,7 @@ window.PG = window.PG || {};
         const edge = (x > 0 && mask[i - 1] === 0) || (x < w - 1 && mask[i + 1] === 0) ||
           (y > 0 && mask[i - w] === 0) || (y < h - 1 && mask[i + w] === 0);
         if (spec.pathStyle === 'cobble') col = edge ? '#7d776e' : cobble(x, y);
+        else if (spec.pathStyle === 'earth') col = edge ? '#2a3a1c' : earth(x, y, n);
         else col = edge ? C.dirtEdge : C.dirt[clamp(Math.floor(n * 3), 0, 2)];
       } else if (m === 2) {
         const dist = Math.abs(x - PG.riverX(y));
@@ -144,6 +145,14 @@ window.PG = window.PG || {};
     if (y % 3 === 2 && cx % 5 === 4) return '#938d83';
     const k = hash(col, row);
     return k < 0.33 ? '#b3ada3' : k < 0.66 ? '#c4beb3' : '#a8a298';
+  }
+
+  // Dark jungle earth with fallen leaves and roots.
+  function earth(x, y, n) {
+    const k = hash(x, y);
+    if (k > 0.965) return ['#b5652a', '#d08a2e', '#8a9a2a', '#a0452a'][Math.floor(k * 1000) % 4];
+    if (Math.sin(x * 0.7 + y * 0.23) > 0.97) return '#3a2414';
+    return n < 0.35 ? '#4a3220' : n < 0.7 ? '#5a3d26' : '#694a2e';
   }
 
   function freeRect(mask, w, h, x, y, ww, hh, blocked) {

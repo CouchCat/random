@@ -30,9 +30,10 @@
 
   async function fetchFeed(url) {
     url = url.trim().replace(/^webcal:\/\//i, 'https://');
+    // Your Google sync script fetches it for us. Browsers cannot read Schoology's link directly.
+    if (PG.cloud.connected()) return PG.cloud.fetchIcal(url);
     const tries = [];
-    // serve.py (start-garden.bat) runs a small fetcher on your own computer.
-    if (LOCAL) tries.push('/proxy?url=' + encodeURIComponent(url));
+    if (LOCAL) tries.push('/proxy?url=' + encodeURIComponent(url)); // serve.py, the old local helper
     tries.push(url);
     let lastErr;
     for (const u of tries) {
@@ -57,10 +58,11 @@
       status(summaryText(sum));
       checkLate();
     } catch (e) {
-      status(LOCAL
+      const direct = !LOCAL && !PG.cloud.connected();
+      status(!direct
         ? 'Could not read the feed (' + e.message + '). Check the link, or download the .ics file and use Upload.'
-        : 'Schoology does not let websites read its calendar link directly, so this web version cannot sync on its own. For automatic syncing, run start-garden.bat on your computer. Or download the .ics here and press UPLOAD .ICS: ', true);
-      if (!LOCAL) {
+        : 'Schoology does not let websites read its calendar link directly. Set up SYNC DEVICES (on the right) and the garden will read it by itself. For now you can download the .ics here and press UPLOAD .ICS: ', true);
+      if (direct) {
         const a = document.createElement('a');
         a.href = state.icalUrl.trim().replace(/^webcal:\/\//i, 'https://');
         a.target = '_blank'; a.rel = 'noopener';
@@ -107,7 +109,7 @@
       document.title = on ? '!! PLANT ABOUT TO BLOW !!' : 'Pixel Garden';
     }, 900);
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkLate(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshFromCloud().then(checkLate); });
 
   // ---------- drawing ----------
   const L = PG.LAYOUT;
@@ -194,6 +196,8 @@
       else PG.drawBed(ctx, pos.x, pos.y);
     }
     drawEffects(t);
+    if (!scene.folk || scene.folk.rows !== scene.rows) { scene.folk = PG.gardenFolk(scene.rows); scene.folk.rows = scene.rows; }
+    PG.drawFolk(ctx, scene.folk, t);
     PG.drawLighting(ctx, scene, hour, t);
     if (arrowAt) PG.drawArrow(ctx, arrowAt.x, arrowAt.y + Math.round(Math.abs(Math.sin(t * 4)) * -2));
     $('#empty-hint').classList.toggle('hidden', plants.length > 0);
@@ -290,7 +294,7 @@
     const course = document.createElement('p');
     course.innerHTML = '<b>Class:</b> ';
     const ci = document.createElement('input'); ci.value = p.course || ''; ci.placeholder = 'add a class name';
-    ci.addEventListener('change', () => { p.course = ci.value.trim(); p.courseEdited = true; persist(); });
+    ci.addEventListener('change', () => { p.course = ci.value.trim(); p.courseEdited = true; p.changedAt = new Date().toISOString(); persist(); });
     course.appendChild(ci); box.appendChild(course);
 
     if (p.description) {
@@ -360,6 +364,7 @@
     ev.preventDefault();
     state.icalUrl = $('#ical').value.trim();
     state.skipEvents = $('#skip-events').checked;
+    state.settingsAt = new Date().toISOString();
     PG.save(state);
     sync();
   });
@@ -392,14 +397,63 @@
 
   window.addEventListener('resize', () => tip.classList.add('hidden'));
 
+  // ---------- sync devices ----------
+  function renderCloud() {
+    const on = PG.cloud.connected(), info = PG.cloud.info();
+    $('#cloud-off').classList.toggle('hidden', on);
+    $('#cloud-on').classList.toggle('hidden', !on);
+    if (on) {
+      const when = info.lastSync ? new Date(info.lastSync).toLocaleString() : 'not yet';
+      $('#cloud-state').textContent = (info.lastBad ? info.lastMsg : 'Connected to your Google sync script. Last synced: ' + when + '.');
+      $('#cloud-state').classList.toggle('bad', !!info.lastBad);
+    }
+  }
+  PG.cloud.onNote(renderCloud);
+
+  // Pull what the other devices saved, then redraw. Quietly does nothing when not connected.
+  async function refreshFromCloud() {
+    if (!PG.cloud.connected()) return;
+    try { await PG.cloud.pull(state); renderSide(); } catch (e) { status('Could not reach your sync script (' + e.message + '). Using what is saved on this device.', true); }
+    renderCloud();
+  }
+
+  $('#cloud-form').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    status('Connecting to your sync script...');
+    try {
+      await PG.cloud.connect($('#cloud-url').value);
+      await PG.cloud.pull(state);
+      await PG.cloud.push(state);
+      renderSide(); renderCloud();
+      status('Connected. This garden now syncs through your Google account.');
+      if (state.icalUrl) sync(true);
+    } catch (e) { status('Could not connect: ' + e.message, true); }
+  });
+  $('#cloud-copy').addEventListener('click', async () => {
+    const link = PG.cloud.linkForAnotherDevice();
+    try { await navigator.clipboard.writeText(link); status('Link copied. Open it on your other device (text or email it to yourself).'); }
+    catch (e) { window.prompt('Copy this link and open it on your other device:', link); }
+  });
+  $('#cloud-disconnect').addEventListener('click', () => {
+    PG.cloud.disconnect(); renderCloud();
+    status('This device is no longer syncing. Your garden is still saved here.');
+  });
+
   // ---------- start ----------
   $('.top h1').prepend(PG.iconCanvas(0, 2));
+  const joined = PG.cloud.absorbLink();
   renderSide();
+  renderCloud();
   requestAnimationFrame(loop);
-  if (state.icalUrl) sync(true);
-  checkLate();
+  (async () => {
+    if (joined) status('Joining your garden from another device...');
+    await refreshFromCloud();
+    if (joined && PG.cloud.connected()) status('This device is now part of your garden.');
+    if (state.icalUrl) await sync(true);
+    checkLate();
+  })();
   setInterval(checkLate, 30000);
-  setInterval(() => sync(true), 30 * 60000);
+  setInterval(() => refreshFromCloud().then(() => sync(true)), 30 * 60000);
   setInterval(renderSide, 60000);
 
   // Expose for testing in the console.
