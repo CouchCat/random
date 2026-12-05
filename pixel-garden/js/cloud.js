@@ -23,7 +23,12 @@ window.PG = window.PG || {};
       body: JSON.stringify(Object.assign({ key: cfg.key, action }, extra)),
     });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+    const txt = await r.text();
+    try { return JSON.parse(txt); }
+    catch (e) {
+      // Google sends a sign-in or error web page instead of the script's answer.
+      throw new Error('the script link did not answer with data. Check that the Web app URL ends in /exec, and that the deployment says Execute as: Me and Who has access: Anyone (then Deploy > Manage deployments > New version after any change)');
+    }
   }
 
   function randomKey() {
@@ -49,6 +54,7 @@ window.PG = window.PG || {};
 
     async connect(url, key) {
       url = url.trim();
+      if (/\/dev(\?|$)/.test(url)) throw new Error('That is the test link (it ends in /dev). Copy the link ending in /exec from Manage deployments.');
       if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) throw new Error('That does not look like an Apps Script web app link (it should start with https://script.google.com/macros/s/).');
       const prev = cfg;
       cfg = { url, key: key || randomKey(), rev: -1 };
